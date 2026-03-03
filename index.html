@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Architect AI | Pro Deployer v4</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.321.0/dist/umd/lucide.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Fira+Code:wght@400;500&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #020617; }
+        .code-font { font-family: 'Fira Code', monospace; }
+        #preview-frame { background: white; border-radius: 12px; width: 100%; height: 100%; border: none; }
+        .sidebar-transition { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .deploy-gradient { background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%); }
+    </style>
+</head>
+<body class="text-gray-100 min-h-screen flex flex-col overflow-hidden">
+
+    <div id="loading" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950">
+        <div class="flex flex-col items-center">
+            <div class="animate-spin rounded-full h-10 w-10 border-t-2 border-blue-500 mb-4"></div>
+            <p class="text-[10px] font-mono tracking-[0.3em] text-blue-500 uppercase">System Initializing</p>
+        </div>
+    </div>
+
+    <header class="h-16 border-b border-white/5 flex items-center justify-between px-6 bg-slate-900/50 backdrop-blur-xl z-20">
+        <div class="flex items-center gap-6">
+            <div class="flex items-center gap-2">
+                <i data-lucide="blocks" class="text-blue-500 w-6 h-6"></i>
+                <h1 class="text-lg font-bold tracking-tighter">ARCHITECT<span class="text-blue-500 italic">PRO</span></h1>
+            </div>
+            <nav class="hidden md:flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                <button onclick="toggleHistory()" class="px-3 py-1 hover:text-white transition">History</button>
+                <button onclick="openTemplates()" class="px-3 py-1 hover:text-white transition text-blue-400">Templates</button>
+            </nav>
+        </div>
+        
+        <div class="flex items-center gap-3">
+            <button onclick="toggleSettings()" class="p-2 hover:bg-white/5 rounded-full transition">
+                <i data-lucide="settings-2" class="w-4 h-4 text-gray-400"></i>
+            </button>
+            <button onclick="openDeploy()" class="deploy-gradient px-4 py-2 rounded-full text-xs font-bold shadow-lg shadow-blue-500/20 hover:scale-105 transition-transform flex items-center gap-2">
+                <i data-lucide="rocket" class="w-3.5 h-3.5"></i> Deploy to Web
+            </button>
+        </div>
+    </header>
+
+    <div class="flex-1 flex overflow-hidden">
+        <aside id="history-sidebar" class="w-0 overflow-hidden sidebar-transition bg-slate-900 border-r border-white/5 flex flex-col">
+            <div class="p-5 flex justify-between items-center">
+                <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Backups</span>
+                <button onclick="clearHistory()" class="text-[10px] text-red-500 hover:opacity-70">Clear</button>
+            </div>
+            <div id="history-list" class="flex-1 overflow-y-auto px-3 space-y-2"></div>
+        </aside>
+
+        <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+            <section class="w-full lg:w-1/2 flex flex-col p-4 gap-4">
+                <div class="flex-1 flex flex-col bg-slate-900/50 rounded-2xl border border-white/5 overflow-hidden ring-1 ring-white/5">
+                    <div class="bg-white/5 px-4 py-2 flex justify-between items-center">
+                        <span class="text-[10px] font-mono text-blue-400">SRC/INDEX.HTML</span>
+                        <button onclick="copyCode()" class="text-[10px] font-bold hover:text-blue-400 uppercase tracking-widest">Copy</button>
+                    </div>
+                    <textarea id="code-editor" class="flex-1 p-6 bg-transparent outline-none code-font text-[13px] leading-relaxed resize-none text-slate-300" spellcheck="false" placeholder="Your journey begins with a prompt..."></textarea>
+                </div>
+
+                <div class="relative group">
+                    <div class="absolute -top-10 left-0 text-[10px] font-bold text-slate-600 uppercase tracking-widest">AI Command Terminal</div>
+                    <textarea id="user-prompt" 
+                        class="w-full bg-slate-800 border border-white/5 rounded-2xl p-5 pr-16 focus:ring-2 focus:ring-blue-500/50 outline-none transition min-h-[100px] text-sm text-white shadow-2xl" 
+                        placeholder="What are we building today?"></textarea>
+                    <button id="send-btn" onclick="generateApp()" class="absolute bottom-4 right-4 bg-blue-600 p-3 rounded-xl hover:bg-blue-500 transition-all shadow-xl active:scale-95">
+                        <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                    </button>
+                </div>
+            </section>
+
+            <section class="w-full lg:w-1/2 p-4 flex flex-col relative">
+                <div class="flex-1 rounded-2xl overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.5)] border border-white/5 relative bg-white">
+                    <iframe id="preview-frame" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
+                    <div id="preview-loading" class="absolute inset-0 bg-slate-900/90 flex flex-col items-center justify-center hidden z-10">
+                        <div class="animate-spin rounded-full h-8 w-8 border-t-2 border-blue-500 mb-4"></div>
+                        <p class="text-[10px] font-bold text-blue-500 tracking-widest animate-pulse">GENERATING ASSETS...</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="deploy-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-xl hidden items-center justify-center z-50 p-6">
+        <div class="bg-slate-900 border border-white/10 p-8 rounded-[2rem] w-full max-w-lg shadow-2xl">
+            <div class="text-center mb-8">
+                <div class="inline-block p-4 bg-blue-500/10 rounded-full mb-4">
+                    <i data-lucide="globe" class="w-8 h-8 text-blue-500"></i>
+                </div>
+                <h2 class="text-2xl font-bold">Deploy to Production</h2>
+                <p class="text-sm text-slate-400 mt-2">Publish your application to a live URL.</p>
+            </div>
+            
+            <div class="space-y-4">
+                <button onclick="deployViaGist()" class="w-full group flex items-center justify-between p-4 bg-white/5 border border-white/10 rounded-2xl hover:bg-white/10 transition">
+                    <div class="flex items-center gap-4">
+                        <i data-lucide="github" class="w-5 h-5"></i>
+                        <div class="text-left">
+                            <div class="text-sm font-bold">GitHub Gist (Instant)</div>
+                            <div class="text-[10px] text-slate-500 italic">No account required, live in seconds.</div>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-600 group-hover:text-white transition"></i>
+                </button>
+                <a href="https://app.netlify.com/drop" target="_blank" class="w-full group flex items-center justify-between p-4 bg-white/5 border border-white/10 rounded-2xl hover:bg-white/10 transition">
+                    <div class="flex items-center gap-4">
+                        <i data-lucide="cloud" class="w-5 h-5"></i>
+                        <div class="text-left">
+                            <div class="text-sm font-bold">Netlify Drop</div>
+                            <div class="text-[10px] text-slate-500 italic">Drag and drop the exported file.</div>
+                        </div>
+                    </div>
+                    <i data-lucide="external-link" class="w-4 h-4 text-slate-600 group-hover:text-white transition"></i>
+                </a>
+            </div>
+
+            <div id="deploy-status" class="mt-6 hidden">
+                <div class="bg-blue-500/10 border border-blue-500/20 p-4 rounded-xl">
+                    <p id="status-text" class="text-xs font-mono text-blue-400 text-center">Uploading to cloud...</p>
+                </div>
+            </div>
+
+            <button onclick="closeDeploy()" class="mt-8 w-full text-xs font-bold text-slate-500 hover:text-white transition">CANCEL</button>
+        </div>
+    </div>
+
+    <div id="templates-modal" class="fixed inset-0 bg-black/90 hidden items-center justify-center z-50 p-6">
+        <div class="bg-slate-900 border border-white/10 p-8 rounded-[2rem] w-full max-w-3xl">
+            <h2 class="text-xl font-bold mb-6">Select a Foundation</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="template-grid"></div>
+            <button onclick="closeTemplates()" class="mt-8 w-full text-xs font-bold text-slate-500 transition">CLOSE</button>
+        </div>
+    </div>
+
+    <div id="settings-modal" class="fixed inset-0 bg-black/90 hidden items-center justify-center z-50 p-6">
+        <div class="bg-slate-900 border border-white/10 p-8 rounded-[2rem] w-full max-w-md">
+            <h2 class="text-xl font-bold mb-4">API Settings</h2>
+            <input type="password" id="api-key" class="w-full bg-slate-800 border border-white/10 rounded-xl p-4 text-sm mb-4" placeholder="OpenRouter API Key">
+            <input type="text" id="model-id" class="w-full bg-slate-800 border border-white/10 rounded-xl p-4 text-sm mb-6" value="google/gemini-2.0-flash-001">
+            <button onclick="saveSettings()" class="w-full deploy-gradient py-3 rounded-xl font-bold text-sm">SAVE CONFIGURATION</button>
+        </div>
+    </div>
+
+    <script>
+        const editor = document.getElementById('code-editor');
+        const preview = document.getElementById('preview-frame');
+        const promptInput = document.getElementById('user-prompt');
+        const sendBtn = document.getElementById('send-btn');
+        let history = JSON.parse(localStorage.getItem('arch_history_v4') || '[]');
+
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            loadSettings();
+            renderHistory();
+            renderTemplates();
+            setTimeout(() => document.getElementById('loading').style.display = 'none', 1000);
+        });
+
+        // Core Functions
+        function loadSettings() {
+            document.getElementById('api-key').value = localStorage.getItem('arch_api_key') || '';
+            document.getElementById('model-id').value = localStorage.getItem('arch_model_id') || 'google/gemini-2.0-flash-001';
+        }
+
+        function saveSettings() {
+            localStorage.setItem('arch_api_key', document.getElementById('api-key').value);
+            localStorage.setItem('arch_model_id', document.getElementById('model-id').value);
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function toggleSettings() { document.getElementById('settings-modal').classList.toggle('hidden'); document.getElementById('settings-modal').classList.toggle('flex'); }
+        function toggleHistory() { 
+            const sb = document.getElementById('history-sidebar');
+            sb.style.width = sb.style.width === '280px' ? '0' : '280px';
+        }
+
+        // Templates logic
+        const templates = [
+            { name: 'SaaS Analytics', icon: 'bar-chart', prompt: 'A SaaS dashboard with dark mode, sidebar, and Chart.js analytics cards.' },
+            { name: 'Modern Landing', icon: 'zap', prompt: 'A landing page for an AI startup with glassmorphism UI and a contact form.' },
+            { name: 'Crypto Tracker', icon: 'bitcoin', prompt: 'A cryptocurrency price tracker with a clean table and live-looking price pulses.' },
+            { name: 'Social Profile', icon: 'user', prompt: 'A Linktree-style bio page with social icons and animated buttons.' }
+        ];
+
+        function renderTemplates() {
+            document.getElementById('template-grid').innerHTML = templates.map(t => `
+                <div onclick="applyTemplate('${t.prompt}')" class="p-5 bg-white/5 border border-white/5 rounded-2xl cursor-pointer hover:border-blue-500 transition group">
+                    <i data-lucide="${t.icon}" class="w-6 h-6 text-blue-500 mb-3"></i>
+                    <h3 class="font-bold text-sm">${t.name}</h3>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function openTemplates() { document.getElementById('templates-modal').classList.remove('hidden'); document.getElementById('templates-modal').classList.add('flex'); }
+        function closeTemplates() { document.getElementById('templates-modal').classList.add('hidden'); }
+        function applyTemplate(p) { promptInput.value = p; closeTemplates(); }
+
+        // Deploy Logic
+        function openDeploy() { document.getElementById('deploy-modal').classList.remove('hidden'); document.getElementById('deploy-modal').classList.add('flex'); }
+        function closeDeploy() { document.getElementById('deploy-modal').classList.add('hidden'); }
+
+        async function deployViaGist() {
+            const code = editor.value;
+            if (!code) return alert("Generate some code first!");
+            
+            const status = document.getElementById('deploy-status');
+            const statusText = document.getElementById('status-text');
+            status.classList.remove('hidden');
+            
+            try {
+                const res = await fetch('https://api.github.com/gists', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        public: true,
+                        files: { "index.html": { content: code } }
+                    })
+                });
+                const data = await res.json();
+                const rawUrl = `https://raw.githack.com/${data.owner.login}/${data.id}/raw/index.html`;
+                
+                statusText.innerHTML = `LIVE AT: <a href="${rawUrl}" target="_blank" class="underline text-white font-bold">CLICK TO VIEW</a>`;
+            } catch (e) {
+                statusText.innerText = "Deployment failed. Try again later.";
+            }
+        }
+
+        // AI Engine
+        async function generateApp() {
+            const key = localStorage.getItem('arch_api_key');
+            const model = localStorage.getItem('arch_model_id');
+            const prompt = promptInput.value.trim();
+            if (!key) return toggleSettings();
+            if (!prompt) return;
+
+            setLoading(true);
+            try {
+                const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        model: model,
+                        messages: [
+                            { role: "system", content: "Senior Frontend Pro. Build a SINGLE-FILE index.html. No prose. Code ONLY." },
+                            { role: "user", content: prompt }
+                        ]
+                    })
+                });
+                const data = await response.json();
+                const content = data.choices[0].message.content;
+                const code = (content.match(/```html\n([\s\S]*?)\n```/) || [null, content])[1];
+                
+                editor.value = code;
+                preview.src = URL.createObjectURL(new Blob([code], { type: 'text/html' }));
+                saveToHistory(prompt, code);
+            } catch (err) { alert("API Error. Check your key."); }
+            setLoading(false);
+        }
+
+        function saveToHistory(p, c) {
+            history.unshift({ id: Date.now(), title: p.slice(0, 25) + '...', code: c, prompt: p });
+            if (history.length > 20) history.pop();
+            localStorage.setItem('arch_history_v4', JSON.stringify(history));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            document.getElementById('history-list').innerHTML = history.map(h => `
+                <div onclick="restore(${h.id})" class="p-4 bg-white/5 border border-white/5 rounded-xl cursor-pointer hover:bg-blue-600/10 transition">
+                    <div class="text-[11px] font-bold truncate">${h.title}</div>
+                </div>
+            `).join('');
+        }
+
+        function restore(id) {
+            const h = history.find(i => i.id === id);
+            editor.value = h.code;
+            promptInput.value = h.prompt;
+            preview.src = URL.createObjectURL(new Blob([h.code], { type: 'text/html' }));
+        }
+
+        function clearHistory() { history = []; localStorage.removeItem('arch_history_v4'); renderHistory(); }
+        function setLoading(val) { document.getElementById('preview-loading').classList.toggle('hidden', !val); sendBtn.disabled = val; }
+        function copyCode() { navigator.clipboard.writeText(editor.value); alert("Copied!"); }
+    </script>
+</body>
+</html>
